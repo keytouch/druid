@@ -1060,8 +1060,8 @@ public abstract class SQLMetadataConnector implements MetadataStorageConnector
    * does not exist. Throws if the database metadata cannot be read, so that a caller which acts on a table being
    * absent does not mistake a failed lookup for an absent table.
    *
-   * The lookup is scoped to the schema returned by {@link #getMetadataTableSchema(Connection)}, which is the schema
-   * an unqualified table name resolves to. Rather than passing the table name as a search pattern, in which '_' is a
+   * The lookup is scoped to the connection's catalog and the schema returned by
+   * {@link #getMetadataTableSchema(Connection)}. Rather than passing the table name as a search pattern, in which '_' is a
    * wildcard and which is case-sensitive while the database folds unquoted identifiers, the returned table names are
    * compared to the given one ignoring case. The schema is a search pattern too, so the returned schema is compared
    * to it as well, in case the configured schema contains a '_' or '%' which would otherwise match other schemas.
@@ -1073,7 +1073,7 @@ public abstract class SQLMetadataConnector implements MetadataStorageConnector
       if (tableExists(handle, tableName)) {
         final Connection conn = handle.getConnection();
         final String schema = getMetadataTableSchema(conn);
-        try (ResultSet rs = conn.getMetaData().getColumns(null, schema, null, null)) {
+        try (ResultSet rs = conn.getMetaData().getColumns(conn.getCatalog(), schema, null, null)) {
           while (rs.next()) {
             if (tableName.equalsIgnoreCase(rs.getString("TABLE_NAME"))
                 && (schema == null || schema.equals(rs.getString("TABLE_SCHEM")))) {
@@ -1255,9 +1255,10 @@ public abstract class SQLMetadataConnector implements MetadataStorageConnector
    */
   public ResultSet getIndexInfo(DatabaseMetaData databaseMetaData, String tableName) throws SQLException
   {
+    final Connection conn = databaseMetaData.getConnection();
     return databaseMetaData.getIndexInfo(
-        null,
-        null,
+        conn.getCatalog(),
+        conn.getSchema(),
         tableName,  // tableName is case-sensitive in mysql default setting
         false,
         false
@@ -1381,8 +1382,13 @@ public abstract class SQLMetadataConnector implements MetadataStorageConnector
     return getDBI().withHandle(handle -> {
       try {
         if (tableExists(handle, tableName)) {
-          DatabaseMetaData dbMetaData = handle.getConnection().getMetaData();
-          ResultSet columns = dbMetaData.getColumns(null, null, tableName, columnName);
+          final Connection conn = handle.getConnection();
+          final ResultSet columns = conn.getMetaData().getColumns(
+              conn.getCatalog(),
+              conn.getSchema(),
+              tableName,
+              columnName
+          );
           return columns.next();
         } else {
           return false;
