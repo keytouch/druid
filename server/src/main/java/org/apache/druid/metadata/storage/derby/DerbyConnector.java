@@ -85,6 +85,7 @@ public class DerbyConnector extends SQLMetadataConnector
   @Override
   public boolean tableExists(Handle handle, String tableName)
   {
+    // TODO: check schema as well
     return !handle.createQuery("select * from SYS.SYSTABLES where tablename = :tableName")
                   .bind("tableName", StringUtils.toUpperCase(tableName))
                   .list()
@@ -163,17 +164,10 @@ public class DerbyConnector extends SQLMetadataConnector
   @Override
   public ResultSet getIndexInfo(DatabaseMetaData databaseMetaData, String tableName) throws SQLException
   {
-    return databaseMetaData.getIndexInfo(
-        null,
-        null,
-        StringUtils.toUpperCase(tableName),  // tableName needs to be uppercase in derby default setting
-        false,
-        false
-    );
+    return super.getIndexInfo(databaseMetaData, StringUtils.toUpperCase(tableName));  // tableName needs to be uppercase in derby default setting
   }
+
   /**
-   * Interrogate table metadata and return true or false depending on the existance of the indicated column
-   *
    * public visibility because DerbyConnector needs to override thanks to uppercase table and column names.
    *
    * @param tableName The table being interrogated
@@ -183,33 +177,7 @@ public class DerbyConnector extends SQLMetadataConnector
   @Override
   public boolean tableHasColumn(String tableName, String columnName)
   {
-    return getDBI().withHandle(
-        new HandleCallback<>()
-        {
-          @Override
-          public Boolean withHandle(Handle handle)
-          {
-            try {
-              if (tableExists(handle, tableName)) {
-                DatabaseMetaData dbMetaData = handle.getConnection().getMetaData();
-                try (ResultSet columns = dbMetaData.getColumns(
-                        null,
-                        null,
-                        tableName.toUpperCase(Locale.ENGLISH),
-                        columnName.toUpperCase(Locale.ENGLISH)
-                )) {
-                  return columns.next();
-                }
-              } else {
-                return false;
-              }
-            }
-            catch (SQLException e) {
-              return false;
-            }
-          }
-        }
-    );
+    return super.tableHasColumn(StringUtils.toUpperCase(tableName), StringUtils.toUpperCase(columnName));
   }
 
   @Override

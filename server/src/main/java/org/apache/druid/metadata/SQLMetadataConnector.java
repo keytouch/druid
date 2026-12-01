@@ -1209,9 +1209,10 @@ public abstract class SQLMetadataConnector implements MetadataStorageConnector
    */
   public ResultSet getIndexInfo(DatabaseMetaData databaseMetaData, String tableName) throws SQLException
   {
+    final Connection conn = databaseMetaData.getConnection();
     return databaseMetaData.getIndexInfo(
-        null,
-        null,
+        conn.getCatalog(),
+        conn.getSchema(),
         tableName,  // tableName is case-sensitive in mysql default setting
         false,
         false
@@ -1335,8 +1336,13 @@ public abstract class SQLMetadataConnector implements MetadataStorageConnector
     return getDBI().withHandle(handle -> {
       try {
         if (tableExists(handle, tableName)) {
-          DatabaseMetaData dbMetaData = handle.getConnection().getMetaData();
-          ResultSet columns = dbMetaData.getColumns(null, null, tableName, columnName);
+          final Connection conn = handle.getConnection();
+          final ResultSet columns = conn.getMetaData().getColumns(
+              conn.getCatalog(),
+              conn.getSchema(),
+              tableName,
+              columnName
+          );
           return columns.next();
         } else {
           return false;
